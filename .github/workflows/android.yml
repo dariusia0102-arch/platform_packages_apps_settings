@@ -66,7 +66,7 @@ jobs:
               <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
               <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
               <application android:label="Power Control" android:icon="@drawable/ic_launcher_settings">
-                  <receiver android:name="com.android.settings.widget.SettingsAppWidgetProvider" android:label="Power control">
+                  <receiver android:name="com.android.settings.widget.SettingsAppWidgetProvider" android:label="Power control" android:exported="true">
                       <intent-filter>
                           <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                           <action android:name="android.net.wifi.WIFI_STATE_CHANGED" />
