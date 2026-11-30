@@ -17,8 +17,6 @@ jobs:
           python3 -c '
           import os, shutil, glob, re
 
-          ns = "http://" + "schemas." + "://android.com"
-
           os.makedirs("/tmp/widget_src/com/android/settings/widget", exist_ok=True)
           shutil.copy("src/com/android/settings/widget/SettingsAppWidgetProvider.java", "/tmp/widget_src/com/android/settings/widget/")
           shutil.rmtree("src")
@@ -57,9 +55,14 @@ jobs:
               with open(path, "w") as f:
                   f.write(xml)
 
-          manifest = f"""<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="{ns}"
-              package="com.android.ogpowerwidget">
+          with open("AndroidManifest.xml", "r") as f:
+              orig_manifest = f.read()
+
+          header = re.search(r"<manifest[^>]+>", orig_manifest).group(0)
+          header = re.sub(r"package=\"[^\"]+\"", "package=\"com.android.ogpowerwidget\"", header)
+          header = re.sub(r"\s*android:sharedUserId=\"[^\"]+\"", "", header)
+
+          body = """
               <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
               <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
               <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -78,18 +81,13 @@ jobs:
                   </receiver>
               </application>
           </manifest>"""
+
           with open("AndroidManifest.xml", "w") as f:
-              f.write(manifest)
+              f.write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" + header + body)
 
           os.makedirs("res/xml", exist_ok=True)
-          widget_info = f"""<?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="{ns}"
-              android:minWidth="294dp"
-              android:minHeight="72dp"
-              android:updatePeriodMillis="0"
-              android:initialLayout="@layout/widget" />"""
           with open("res/xml/appwidget_info.xml", "w") as f:
-              f.write(widget_info)
+              f.write("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n" + header.replace("<manifest", "<appwidget-provider").replace("package=\"com.android.ogpowerwidget\"", "android:minWidth=\"294dp\" android:minHeight=\"72dp\" android:updatePeriodMillis=\"0\" android:initialLayout=\"@layout/widget\"").replace(">", " />"))
           '
       - run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
       - run: gradle assembleDebug --console=plain
