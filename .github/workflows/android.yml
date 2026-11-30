@@ -1,0 +1,97 @@
+name: Build 2009 Power Control Widget
+on: [workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '11'
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: '7.2'
+          cache-disabled: true
+      - run: |
+          python3 -c '
+          import os, shutil, glob, re
+
+          os.makedirs("/tmp/widget_src/com/android/settings/widget", exist_ok=True)
+          shutil.copy("src/com/android/settings/widget/SettingsAppWidgetProvider.java", "/tmp/widget_src/com/android/settings/widget/")
+          shutil.rmtree("src")
+          shutil.move("/tmp/widget_src", "src")
+
+          with open("src/com/android/settings/widget/SettingsAppWidgetProvider.java", "r") as f:
+              code = f.read()
+
+          code = code.replace("import android.os.IPowerManager;", "")
+          code = code.replace("import android.os.ServiceManager;", "")
+          code = code.replace("import com.android.internal.R;", "import com.android.ogpowerwidget.R;")
+          code = code.replace("com.android.internal.R", "android.R")
+          code = code.replace("Settings.Secure.setLocationProviderEnabled(resolver,\n                LocationManager.GPS_PROVIDER, !gets);", "context.startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));")
+          code = code.replace("Settings.Secure.setLocationProviderEnabled(resolver, LocationManager.GPS_PROVIDER, !gets);", "context.startActivity(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));")
+          code = re.sub(r"IPowerManager power = IPowerManager\.Stub\.asInterface\([^;]+;\s*if \(power != null\) \{\s*power\.setBacklightBrightness\(brightness\);\s*\}", "Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL); Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, brightness);", code, flags=re.DOTALL)
+
+          with open("src/com/android/settings/widget/SettingsAppWidgetProvider.java", "w") as f:
+              f.write(code)
+
+          for path in glob.glob("res/values*/**/*.xml", recursive=True) + glob.glob("res/values*/*.xml"):
+              if not os.path.basename(path).startswith("strings"):
+                  os.remove(path)
+
+          for d in ["res/xml", "res/menu", "res/raw"]:
+              if os.path.exists(d):
+                  shutil.rmtree(d)
+
+          for path in glob.glob("res/layout*/*.xml"):
+              if os.path.basename(path) != "widget.xml":
+                  os.remove(path)
+
+          for path in glob.glob("res/**/*.xml", recursive=True):
+              with open(path, "r") as f:
+                  xml = f.read()
+              xml = xml.replace("@*android:", "@android:")
+              with open(path, "w") as f:
+                  f.write(xml)
+
+          manifest = """<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://android.com"
+              package="com.android.ogpowerwidget">
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+              <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+              <uses-permission android:name="android.permission.BLUETOOTH" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+              <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+              <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+              <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
+              <application android:label="Power Control" android:icon="@drawable/ic_launcher_settings">
+                  <receiver android:name="com.android.settings.widget.SettingsAppWidgetProvider" android:label="Power control">
+                      <intent-filter>
+                          <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                          <action android:name="android.net.wifi.WIFI_STATE_CHANGED" />
+                          <action android:name="android.bluetooth.adapter.action.STATE_CHANGED" />
+                      </intent-filter>
+                      <meta-data android:name="android.appwidget.provider" android:resource="@xml/appwidget_info" />
+                  </receiver>
+              </application>
+          </manifest>"""
+          with open("AndroidManifest.xml", "w") as f:
+              f.write(manifest)
+
+          os.makedirs("res/xml", exist_ok=True)
+          widget_info = """<?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="http://android.com"
+              android:minWidth="294dp"
+              android:minHeight="72dp"
+              android:updatePeriodMillis="0"
+              android:initialLayout="@layout/widget" />"""
+          with open("res/xml/appwidget_info.xml", "w") as f:
+              f.write(widget_info)
+          '
+      - run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+      - run: gradle assembleDebug --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aosp-power-widget-apk
+          path: build/outputs/apk/debug/*.apk
