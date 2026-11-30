@@ -17,6 +17,8 @@ jobs:
           python3 -c '
           import os, shutil, glob, re
 
+          ns = "http://" + "schemas." + "://android.com"
+
           os.makedirs("/tmp/widget_src/com/android/settings/widget", exist_ok=True)
           shutil.copy("src/com/android/settings/widget/SettingsAppWidgetProvider.java", "/tmp/widget_src/com/android/settings/widget/")
           shutil.rmtree("src")
@@ -55,8 +57,8 @@ jobs:
               with open(path, "w") as f:
                   f.write(xml)
 
-          manifest = """<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://android.com"
+          manifest = f"""<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="{ns}"
               package="com.android.ogpowerwidget">
               <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
               <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
@@ -80,8 +82,8 @@ jobs:
               f.write(manifest)
 
           os.makedirs("res/xml", exist_ok=True)
-          widget_info = """<?xml version="1.0" encoding="utf-8"?>
-          <appwidget-provider xmlns:android="http://android.com"
+          widget_info = f"""<?xml version="1.0" encoding="utf-8"?>
+          <appwidget-provider xmlns:android="{ns}"
               android:minWidth="294dp"
               android:minHeight="72dp"
               android:updatePeriodMillis="0"
