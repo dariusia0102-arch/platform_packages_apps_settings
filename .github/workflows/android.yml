@@ -36,8 +36,8 @@ jobs:
           with open("src/com/android/settings/widget/SettingsAppWidgetProvider.java", "w") as f:
               f.write(code)
 
-          for path in glob.glob("res/values*/**/*.xml", recursive=True) + glob.glob("res/values*/*.xml"):
-              if not os.path.basename(path).startswith("strings"):
+          for path in glob.glob("res/values*/*.xml"):
+              if os.path.exists(path) and not os.path.basename(path).startswith("strings"):
                   os.remove(path)
 
           for d in ["res/xml", "res/menu", "res/raw"]:
@@ -45,7 +45,7 @@ jobs:
                   shutil.rmtree(d)
 
           for path in glob.glob("res/layout*/*.xml"):
-              if os.path.basename(path) != "widget.xml":
+              if os.path.exists(path) and os.path.basename(path) != "widget.xml":
                   os.remove(path)
 
           for path in glob.glob("res/**/*.xml", recursive=True):
